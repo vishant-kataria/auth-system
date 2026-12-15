@@ -17,15 +17,12 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '..')));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Initialize SendGrid
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
-console.log('SendGrid API Key loaded:', process.env.SENDGRID_API_KEY ? 'YES' : 'NO');
-console.log('Database URL loaded:', process.env.DATABASE_URL ? 'YES' : 'NO');
 // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-// console.log('Twilio Account SID loaded:', process.env.TWILIO_ACCOUNT_SID ? 'YES' : 'NO');
 
 // ============================================
 // HELPERS
@@ -175,7 +172,7 @@ app.post('/api/signup', async (req, res) => {
     try {
       await sendEmailOtp(email, emailOtp, 'Your Sign Up Email Verification Code', 'Verify Your Email');
     } catch (emailErr) {
-      console.error('Signup Email Error:', emailErr);
+      console.error('Signup Email Error');
       return res.status(500).json({ message: 'Failed to send verification email. Please check your email address.' });
     }
 
@@ -188,11 +185,9 @@ app.post('/api/signup', async (req, res) => {
     //   return res.status(500).json({ message: 'Failed to send SMS. Please verify your phone number (ensure country code is included).' });
     // }
 
-    console.log('Signup OTP sent — Email:', email);
     res.status(200).json({ message: 'OTP sent successfully. Please verify your email.' });
   } catch (error) {
-    console.error('Signup Error:', error);
-    if (error.response) console.error('SendGrid:', JSON.stringify(error.response.body));
+    console.error('Signup Error');
     res.status(500).json({ message: 'Server error. Please try again later.' });
   }
 });
@@ -237,7 +232,7 @@ app.post('/api/signup/verify-email', async (req, res) => {
 
     res.status(200).json({ message: 'Email verified successfully.' });
   } catch (error) {
-    console.error('Verify Email Error:', error);
+    console.error('Verify Email Error');
     res.status(500).json({ message: 'Server error during email verification.' });
   }
 });
@@ -283,7 +278,7 @@ app.post('/api/signup/verify-email', async (req, res) => {
 //
 //     res.status(200).json({ message: 'Phone verified successfully.' });
 //   } catch (error) {
-//     console.error('Verify Phone Error:', error);
+//     console.error('Verify Phone Error');
 //     res.status(500).json({ message: 'Server error during phone verification.' });
 //   }
 // });
@@ -335,7 +330,7 @@ app.post('/api/signup/complete', async (req, res) => {
       user: finalUser.rows[0],
     });
   } catch (error) {
-    console.error('Complete Signup Error:', error);
+    console.error('Complete Signup Error');
     res.status(500).json({ message: 'Server error during account creation.' });
   }
 });
@@ -384,7 +379,7 @@ app.post('/api/signin', async (req, res) => {
       maskedPhone: null,
     });
   } catch (error) {
-    console.error('Signin Error:', error.message);
+    console.error('Signin Error');
     res.status(500).json({ message: 'Server error. Please try again later.' });
   }
 });
@@ -397,7 +392,6 @@ app.post('/api/signin/send-otp', async (req, res) => {
   const { email } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
-  console.log('send-otp called — email:', email, '| channel:', JSON.stringify(channel), '| full body:', JSON.stringify(req.body));
 
   if (!email || !channel) {
     return res.status(400).json({ message: 'Email and channel are required.' });
@@ -425,10 +419,9 @@ app.post('/api/signin/send-otp', async (req, res) => {
       try {
         await sendEmailOtp(email, otp, 'Your Sign In Verification Code', 'Sign In Verification');
       } catch (emailErr) {
-        console.error('Sign-in Email Error:', emailErr);
+        console.error('Sign-in Email Error');
         return res.status(500).json({ message: 'Failed to send verification email.' });
       }
-      console.log('Sign-in email OTP sent to:', email);
       res.status(200).json({ message: 'OTP sent to your email.' });
     // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
     // } else if (channel === 'phone') {
@@ -445,13 +438,12 @@ app.post('/api/signin/send-otp', async (req, res) => {
     //     console.error('Sign-in SMS Error:', smsErr.message);
     //     return res.status(500).json({ message: 'Failed to send SMS code. Please verify your phone number.' });
     //   }
-    //   console.log('Sign-in phone OTP sent to:', user.phone_number);
     //   res.status(200).json({ message: 'OTP sent to your phone.' });
     } else {
       return res.status(400).json({ message: 'Invalid channel. Use "email".' });
     }
   } catch (error) {
-    console.error('Send Sign-In OTP Error:', error.message);
+    console.error('Send Sign-In OTP Error');
     res.status(500).json({ message: 'Server error. Please try again later.' });
   }
 });
@@ -464,7 +456,6 @@ app.post('/api/signin/verify-otp', async (req, res) => {
   const { email, otp } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
-  console.log('verify-otp called — email:', email, '| otp:', otp, '| channel:', JSON.stringify(channel));
 
   if (!email || !otp || !channel) {
     return res.status(400).json({ message: 'Email, OTP, and channel are required.' });
@@ -516,7 +507,7 @@ app.post('/api/signin/verify-otp', async (req, res) => {
       user: { id: user.id, username: user.username, email: user.email },
     });
   } catch (error) {
-    console.error('Verify Sign-In OTP Error:', error.message);
+    console.error('Verify Sign-In OTP Error');
     res.status(500).json({ message: 'Server error during verification.' });
   }
 });
@@ -554,7 +545,7 @@ app.post('/api/signin/forgot-password/lookup', async (req, res) => {
       maskedPhone: null,
     });
   } catch (error) {
-    console.error('Forgot Password Lookup Error:', error.message);
+    console.error('Forgot Password Lookup Error');
     res.status(500).json({ message: 'Server error. Please try again later.' });
   }
 });
@@ -567,7 +558,6 @@ app.post('/api/signin/forgot-password/send-otp', async (req, res) => {
   const { email } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
-  console.log('forgot-password send-otp — email:', email, '| channel:', JSON.stringify(channel));
 
   if (!email || !channel) {
     return res.status(400).json({ message: 'Email and channel are required.' });
@@ -595,10 +585,9 @@ app.post('/api/signin/forgot-password/send-otp', async (req, res) => {
       try {
         await sendEmailOtp(email, otp, 'Your Password Reset Code', 'Password Reset');
       } catch (emailErr) {
-        console.error('Forgot Password Email Error:', emailErr);
+        console.error('Forgot Password Email Error');
         return res.status(500).json({ message: 'Failed to send reset email.' });
       }
-      console.log('Password reset email OTP sent to:', email);
       res.status(200).json({ message: 'Reset code sent to your email.' });
     // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
     // } else if (channel === 'phone') {
@@ -615,13 +604,12 @@ app.post('/api/signin/forgot-password/send-otp', async (req, res) => {
     //     console.error('Forgot Password SMS Error:', smsErr.message);
     //     return res.status(500).json({ message: 'Failed to send reset SMS.' });
     //   }
-    //   console.log('Password reset phone OTP sent to:', user.phone_number);
     //   res.status(200).json({ message: 'Reset code sent to your phone.' });
     } else {
       return res.status(400).json({ message: 'Invalid method. Use "email".' });
     }
   } catch (error) {
-    console.error('Forgot Password Send OTP Error:', error.message);
+    console.error('Forgot Password Send OTP Error');
     res.status(500).json({ message: 'Server error. Please try again later.' });
   }
 });
@@ -688,7 +676,7 @@ app.post('/api/signin/forgot-password/verify-and-reset', async (req, res) => {
 
     res.status(200).json({ message: 'Password reset successfully!' });
   } catch (error) {
-    console.error('Reset Password Error:', error.message);
+    console.error('Reset Password Error');
     res.status(500).json({ message: 'Server error during password reset.' });
   }
 });
@@ -756,7 +744,7 @@ app.post('/api/auth/google', async (req, res) => {
       user: finalUser.rows[0],
     });
   } catch (error) {
-    console.error('Google Auth Error:', error.message);
+    console.error('Google Auth Error');
     res.status(500).json({ message: 'Google authentication failed. Please try again.' });
   }
 });
