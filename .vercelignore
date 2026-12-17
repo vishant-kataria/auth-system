@@ -21,3 +21,6 @@
 !/public/signup/
 /public/signup/*
 !/public/signup/signup.html
+
+!/lib/
+!/lib/auth-limits.js

@@ -14,9 +14,43 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
 // const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
 
+const { rateLimit } = require('express-rate-limit');
+const { PostgresStore, clientKey } = require('../lib/auth-limits');
+
+const common = {
+  windowMs: 10 * 60 * 1000,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many attempts. Please try again later.' }
+};
+const authLimit = rateLimit({
+  ...common, limit: 60, store: new PostgresStore('ip'), keyGenerator: clientKey
+});
+
+function byField(scope, field, limit) {
+  return rateLimit({
+    ...common, limit, store: new PostgresStore(scope),
+    skip: req => !req.body?.[field],
+    keyGenerator: req => req.body[field].trim().toLowerCase()
+  });
+}
+
+const sendLimit = byField('send', 'email', 5);
+const verifyLimit = byField('verify', 'email', 10);
+const passwordLimit = byField('password', 'identifier', 10);
+const lookupLimit = byField('lookup', 'identifier', 10);
+
+function validateBody(req, res, next) {
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) ||
+      Object.values(req.body).some(value => typeof value !== 'string')) {
+    return res.status(400).json({ message: 'Invalid request.' });
+  }
+  next();
+}
+
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '16kb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Initialize SendGrid
@@ -104,7 +138,7 @@ function maskEmail(email) {
 // POST /api/signup
 // Creates user, sends email OTP (phone OTP disabled)
 // ============================================
-app.post('/api/signup', async (req, res) => {
+app.post('/api/signup', authLimit, validateBody, sendLimit, async (req, res) => {
   // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
   // Original: const { username, fullName, email, password, phoneNumber } = req.body;
   const { username, fullName, email, password } = req.body;
@@ -196,7 +230,7 @@ app.post('/api/signup', async (req, res) => {
 // POST /api/signup/verify-email
 // Verifies the email OTP and marks is_email_verified
 // ============================================
-app.post('/api/signup/verify-email', async (req, res) => {
+app.post('/api/signup/verify-email', authLimit, validateBody, verifyLimit, async (req, res) => {
   const { email, otp } = req.body;
 
   if (!email || !otp) {
@@ -287,7 +321,7 @@ app.post('/api/signup/verify-email', async (req, res) => {
 // POST /api/signup/complete
 // Checks both verified, marks account as fully verified
 // ============================================
-app.post('/api/signup/complete', async (req, res) => {
+app.post('/api/signup/complete', authLimit, validateBody, async (req, res) => {
   const { email } = req.body;
 
   if (!email) {
@@ -340,7 +374,7 @@ app.post('/api/signup/complete', async (req, res) => {
 // Verifies email/username + password credentials
 // Returns masked phone for OTP method selection
 // ============================================
-app.post('/api/signin', async (req, res) => {
+app.post('/api/signin', authLimit, validateBody, passwordLimit, async (req, res) => {
   const { identifier, password } = req.body;
 
   if (!identifier || !password) {
@@ -388,7 +422,7 @@ app.post('/api/signin', async (req, res) => {
 // POST /api/signin/send-otp
 // Sends sign-in OTP via email or phone
 // ============================================
-app.post('/api/signin/send-otp', async (req, res) => {
+app.post('/api/signin/send-otp', authLimit, validateBody, sendLimit, async (req, res) => {
   const { email } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
@@ -452,7 +486,7 @@ app.post('/api/signin/send-otp', async (req, res) => {
 // POST /api/signin/verify-otp
 // Verifies sign-in OTP (email or phone)
 // ============================================
-app.post('/api/signin/verify-otp', async (req, res) => {
+app.post('/api/signin/verify-otp', authLimit, validateBody, verifyLimit, async (req, res) => {
   const { email, otp } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
@@ -516,7 +550,7 @@ app.post('/api/signin/verify-otp', async (req, res) => {
 // POST /api/signin/forgot-password/lookup
 // Looks up user, returns masked email + phone
 // ============================================
-app.post('/api/signin/forgot-password/lookup', async (req, res) => {
+app.post('/api/signin/forgot-password/lookup', authLimit, validateBody, lookupLimit, async (req, res) => {
   const { identifier } = req.body;
 
   if (!identifier) {
@@ -554,7 +588,7 @@ app.post('/api/signin/forgot-password/lookup', async (req, res) => {
 // POST /api/signin/forgot-password/send-otp
 // Sends password reset OTP via email or phone
 // ============================================
-app.post('/api/signin/forgot-password/send-otp', async (req, res) => {
+app.post('/api/signin/forgot-password/send-otp', authLimit, validateBody, sendLimit, async (req, res) => {
   const { email } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
@@ -618,7 +652,7 @@ app.post('/api/signin/forgot-password/send-otp', async (req, res) => {
 // POST /api/signin/forgot-password/verify-and-reset
 // Verifies OTP and resets password
 // ============================================
-app.post('/api/signin/forgot-password/verify-and-reset', async (req, res) => {
+app.post('/api/signin/forgot-password/verify-and-reset', authLimit, validateBody, verifyLimit, async (req, res) => {
   const { email, otp, newPassword } = req.body;
   const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
 
@@ -685,7 +719,7 @@ app.post('/api/signin/forgot-password/verify-and-reset', async (req, res) => {
 // POST /api/auth/google
 // Google OAuth: Verify token and sign in/up
 // ============================================
-app.post('/api/auth/google', async (req, res) => {
+app.post('/api/auth/google', authLimit, validateBody, async (req, res) => {
   const { credential } = req.body;
 
   if (!credential) {
@@ -723,7 +757,7 @@ app.post('/api/auth/google', async (req, res) => {
         await pool.query('UPDATE users SET is_verified = TRUE WHERE email = $1', [email]);
       }
     } else {
-      const username = email.split('@')[0] + '_' + Math.floor(Math.random() * 1000);
+      const username = email.split('@')[0] + '_' + crypto.randomInt(1000);
       const fullName = name || email.split('@')[0];
       const insertResult = await pool.query(
         `INSERT INTO users (username, full_name, email, google_id, password_hash, is_verified)
@@ -750,4 +784,13 @@ app.post('/api/auth/google', async (req, res) => {
 });
 
 // CRITICAL FOR VERCEL: Export instead of app.listen()
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.status === 400 || error.status === 413) {
+    return res.status(error.status).json({ message: 'Invalid request.' });
+  }
+  console.error('Authentication service unavailable');
+  res.status(503).json({ message: 'Temporarily unavailable. Please try again later.' });
+});
+
 module.exports = app;
