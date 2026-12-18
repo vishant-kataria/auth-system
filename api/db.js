@@ -22,8 +22,6 @@ const initDb = async () => {
         full_name VARCHAR(255) NOT NULL,
         email VARCHAR(255) UNIQUE NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
-        otp VARCHAR(6) NULL,
-        otp_expires_at TIMESTAMP NULL,
         is_verified BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
@@ -32,10 +30,6 @@ const initDb = async () => {
     // Add sign-in specific columns (safe to run on existing tables)
     const newColumns = [
       { name: 'is_email_verified', type: 'BOOLEAN DEFAULT FALSE' },
-      { name: 'signin_otp', type: 'VARCHAR(6) NULL' },
-      { name: 'signin_otp_expires_at', type: 'TIMESTAMP NULL' },
-      { name: 'reset_otp', type: 'VARCHAR(6) NULL' },
-      { name: 'reset_otp_expires_at', type: 'TIMESTAMP NULL' },
       { name: 'google_id', type: 'VARCHAR(255) NULL' },
     ];
 
@@ -60,10 +54,12 @@ const initDb = async () => {
 
     console.log('Database initialized: users table is ready with all columns.');
   } catch (err) {
-    console.error('Error initializing database:', err);
+    console.error('Database initialization failed');
+    throw err;
   }
 };
 
-initDb();
+pool.schemaReady = initDb();
+pool.schemaReady.catch(() => {});
 
 module.exports = pool;

@@ -9,6 +9,7 @@ const pool = new Pool({
 
 async function resetTable() {
   try {
+    await pool.query('DROP TABLE IF EXISTS auth_grants');
     await pool.query('DROP TABLE IF EXISTS users');
     await pool.query(`
       CREATE TABLE users (
@@ -18,21 +19,10 @@ async function resetTable() {
         email VARCHAR(255) UNIQUE NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
 
-        -- Signup Email OTP
-        otp VARCHAR(6) NULL,
-        otp_expires_at TIMESTAMP NULL,
         is_email_verified BOOLEAN DEFAULT FALSE,
 
         -- Fully verified account flag
         is_verified BOOLEAN DEFAULT FALSE,
-
-        -- Sign-in OTP (Email)
-        signin_otp VARCHAR(6) NULL,
-        signin_otp_expires_at TIMESTAMP NULL,
-
-        -- Password Reset OTP (Email)
-        reset_otp VARCHAR(6) NULL,
-        reset_otp_expires_at TIMESTAMP NULL,
 
         -- Google OAuth
         google_id VARCHAR(255) NULL,

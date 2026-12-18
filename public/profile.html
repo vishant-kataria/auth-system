@@ -22,14 +22,6 @@
         <a class="btn btn-primary" href="landing.html">Back to home</a>
     </div>
 
-    <script>
-        const user = JSON.parse(localStorage.getItem('user'));
-        if (!user) {
-            window.location.href = 'signin/signin.html';
-        } else {
-            document.getElementById('p-username').textContent = user.username || '—';
-            document.getElementById('p-email').textContent = user.email || '—';
-        }
-    </script>
+    <script src="/account.js"></script>
 </body>
 </html>

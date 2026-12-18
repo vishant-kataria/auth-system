@@ -1,4 +1,5 @@
 (() => {
+    try { localStorage.removeItem('user'); } catch {}
     const scenes = ['river', 'meadow', 'rain', 'stars', 'lanterns', 'coast', 'books', 'forest'];
     const root = document.documentElement;
     let previous;

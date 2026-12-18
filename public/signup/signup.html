@@ -304,10 +304,7 @@
                     return;
                 }
 
-                localStorage.setItem('user', JSON.stringify({
-                    username: data.user.username,
-                    email: data.user.email,
-                }));
+
                 alert('Account created successfully! Welcome aboard.');
                 window.location.href = '../landing.html';
             } catch (err) {
@@ -354,10 +351,7 @@
                     return;
                 }
 
-                localStorage.setItem('user', JSON.stringify({
-                    username: data.user.username,
-                    email: data.user.email
-                }));
+
                 alert('Account created with Google! Welcome.');
                 window.location.href = '../landing.html';
             } catch (err) {

@@ -1,5 +1,5 @@
 const express = require('express');
-const cors = require('cors');
+const grants = require('../lib/grants');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const path = require('path');
@@ -44,7 +44,22 @@ function validateBody(req, res, next) {
 }
 
 const app = express();
-app.use(cors());
+app.disable('x-powered-by');
+app.use('/api', async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  const origin = req.get('origin');
+  const local = !process.env.VERCEL && process.env.NODE_ENV !== 'production' &&
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) && origin === 'http://' + req.get('host');
+  if ((origin && origin !== 'https://login.vishant.me' && !local) ||
+      req.get('sec-fetch-site') === 'cross-site') {
+    return res.status(403).json({ message: 'Origin not allowed.' });
+  }
+  if (req.method === 'POST' && !req.is('application/json')) {
+    return res.status(415).json({ message: 'JSON required.' });
+  }
+  await grants.setup();
+  next();
+});
 app.use(express.json({ limit: '16kb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
@@ -53,12 +68,9 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // ============================================
 
 function generateOtp() {
-  return crypto.randomInt(100000, 999999).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
-function otpExpiry(minutes = 10) {
-  return new Date(Date.now() + minutes * 60 * 1000);
-}
 
 async function sendEmailOtp(toEmail, otp, subject, headingText) {
   if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(toEmail)) {
@@ -104,506 +116,177 @@ function maskEmail(email) {
 }
 
 // ============================================
-// POST /api/signup
-// Creates user, sends email OTP
-// ============================================
-app.post('/api/signup', authLimit, validateBody, sendLimit, async (req, res) => {
+const invalid = (res, message = 'Invalid or expired verification. Please start again.') =>
+  res.status(400).json({ message });
+const validPassword = value => value?.length >= 6 && Buffer.byteLength(value) <= 72;
+const fields = 'id, username, email, auth_version';
+const route = (path, ...handlers) => app.post('/api/' + path, authLimit, validateBody, ...handlers);
+
+async function login(req, res, user) {
+  await grants.revoke(req, res, 'session');
+  await grants.issue(res, 'session', user);
+  res.json({ message: 'Signed in.', user: { id: user.id, username: user.username, email: user.email } });
+}
+
+app.get('/api/session', async (req, res) => {
+  const user = await grants.read(req, 'session');
+  if (!user) return res.status(401).json({ message: 'Please sign in.' });
+  res.json({ username: user.username, email: user.email });
+});
+
+route('logout', async (req, res) => {
+  for (const purpose of ['session', 'password', 'signin', 'reset', 'signup', 'complete']) {
+    await grants.revoke(req, res, purpose);
+  }
+  res.json({ message: 'Signed out.' });
+});
+
+async function send(req, res, user, purpose, title) {
+  const code = generateOtp();
+  await grants.revoke(req, res, purpose);
+  await sendEmailOtp(user.email, code, title, title);
+  await grants.issue(res, purpose, user, code);
+  res.json({ message: 'Check your email for your verification code.' });
+}
+
+async function consumeCode(req, purpose) {
+  const { email, otp, channel } = req.body;
+  if (!email || !/^\d{6}$/.test(otp) || (purpose !== 'signup' && channel !== 'email')) return;
+  return grants.read(req, purpose, { consume: true, email, code: otp });
+}
+
+route('signup', sendLimit, async (req, res) => {
   const { username, fullName, email, password } = req.body;
-
-  if (!username || !fullName || !email || !password) {
-    return res.status(400).json({ message: 'All fields are required.' });
-  }
-
-  try {
-    // Check verified conflicts
-    const existingEmail = await pool.query('SELECT id, is_verified FROM users WHERE email = $1', [email]);
-    if (existingEmail.rows.length > 0 && existingEmail.rows[0].is_verified === true) {
-      return res.status(400).json({ message: 'An account with this email already exists.' });
-    }
-
-    const existingUsername = await pool.query('SELECT id, is_verified FROM users WHERE username = $1', [username]);
-    if (existingUsername.rows.length > 0 && existingUsername.rows[0].is_verified === true) {
-      return res.status(400).json({ message: 'This username is already taken.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const emailOtp = generateOtp();
-    const otpExpiresAt = otpExpiry(10);
-
-    // Upsert user record (email-only verification)
-    await pool.query(
-      `INSERT INTO users (username, full_name, email, password_hash, otp, otp_expires_at, is_email_verified, is_verified)
-       VALUES ($1, $2, $3, $4, $5, $6, FALSE, FALSE)
-       ON CONFLICT (email)
-       DO UPDATE SET
-         username = $1, full_name = $2, password_hash = $4,
-         otp = $5, otp_expires_at = $6,
-         is_email_verified = FALSE, is_verified = FALSE`,
-      [username, fullName, email, passwordHash, emailOtp, otpExpiresAt]
-    );
-
-    // Send email OTP
-    try {
-      await sendEmailOtp(email, emailOtp, 'Your Sign Up Email Verification Code', 'Verify Your Email');
-    } catch (emailErr) {
-      console.error('Signup Email Error');
-      return res.status(500).json({ message: 'Failed to send verification email. Please check your email address.' });
-    }
-
-    res.status(200).json({ message: 'OTP sent successfully. Please verify your email.' });
-  } catch (error) {
-    console.error('Signup Error');
-    res.status(500).json({ message: 'Server error. Please try again later.' });
-  }
+  if (!username?.trim() || !fullName?.trim() || !email || !/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(email) ||
+      !validPassword(password)) return invalid(res, 'Check your details and password length.');
+  const hash = await bcrypt.hash(password, 10);
+  const { rows } = await pool.query(`
+    INSERT INTO users (username,full_name,email,password_hash,is_email_verified,is_verified)
+    VALUES ($1,$2,$3,$4,false,false)
+    ON CONFLICT (email) DO UPDATE SET username=$1, full_name=$2, password_hash=$4,
+      is_email_verified=false, auth_version=users.auth_version+1
+    WHERE users.is_verified IS NOT TRUE AND users.google_id IS NULL
+    RETURNING ${fields}`, [username, fullName, email, hash]);
+  if (!rows.length) return invalid(res, 'Email or username already registered.');
+  await send(req, res, rows[0], 'signup', 'Verify your email');
 });
 
-// ============================================
-// POST /api/signup/verify-email
-// Verifies the email OTP and marks is_email_verified
-// ============================================
-app.post('/api/signup/verify-email', authLimit, validateBody, verifyLimit, async (req, res) => {
-  const { email, otp } = req.body;
-
-  if (!email || !otp) {
-    return res.status(400).json({ message: 'Email and OTP are required.' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT id, otp, otp_expires_at, is_email_verified FROM users WHERE email = $1',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'Session expired. Please sign up again.' });
-    }
-
-    const user = result.rows[0];
-
-    if (user.is_email_verified) {
-      return res.status(200).json({ message: 'Email already verified.' });
-    }
-    if (new Date() > new Date(user.otp_expires_at)) {
-      return res.status(400).json({ message: 'Email OTP expired. Please start over.' });
-    }
-    if (user.otp !== otp) {
-      return res.status(400).json({ message: 'Invalid email OTP.' });
-    }
-
-    await pool.query(
-      'UPDATE users SET is_email_verified = TRUE, otp = NULL, otp_expires_at = NULL WHERE email = $1',
-      [email]
-    );
-
-    res.status(200).json({ message: 'Email verified successfully.' });
-  } catch (error) {
-    console.error('Verify Email Error');
-    res.status(500).json({ message: 'Server error during email verification.' });
-  }
+route('signup/verify-email', verifyLimit, async (req, res) => {
+  const user = await consumeCode(req, 'signup');
+  if (!user) return invalid(res);
+  await grants.issue(res, 'complete', user);
+  res.json({ message: 'Email verified.' });
 });
 
-// ============================================
-// POST /api/signup/complete
-// Require email verification before activating the account
-// ============================================
-app.post('/api/signup/complete', authLimit, validateBody, async (req, res) => {
+route('signup/complete', async (req, res) => {
   const { email } = req.body;
-
-  if (!email) {
-    return res.status(400).json({ message: 'Email is required.' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT id, is_email_verified FROM users WHERE email = $1',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'Session expired. Please sign up again.' });
-    }
-
-    const user = result.rows[0];
-
-    if (!user.is_email_verified) {
-      return res.status(400).json({ message: 'Please verify your email first.' });
-    }
-
-    await pool.query(
-      'UPDATE users SET is_verified = TRUE WHERE email = $1',
-      [email]
-    );
-
-    // Fetch final user details to return
-    const finalUser = await pool.query(
-      'SELECT id, username, email FROM users WHERE email = $1',
-      [email]
-    );
-
-    res.status(200).json({
-      message: 'Account created successfully!',
-      user: finalUser.rows[0],
-    });
-  } catch (error) {
-    console.error('Complete Signup Error');
-    res.status(500).json({ message: 'Server error during account creation.' });
-  }
+  if (!email) return invalid(res);
+  const user = await grants.read(req, 'complete', { consume: true, email });
+  if (!user) return invalid(res);
+  const result = await pool.query(`UPDATE users SET is_verified=true, is_email_verified=true
+    WHERE id=$1 AND auth_version=$2 AND NOT is_verified`, [user.id, user.auth_version]);
+  if (!result.rowCount) return invalid(res);
+  await login(req, res, user);
 });
 
-// ============================================
-// POST /api/signin
-// Verifies email/username + password credentials
-// Validate credentials before sending an email code
-// ============================================
-app.post('/api/signin', authLimit, validateBody, passwordLimit, async (req, res) => {
+async function lookup(identifier) {
+  if (!identifier) return;
+  const column = identifier.includes('@') ? 'email' : 'username';
+  const { rows } = await pool.query(`SELECT ${fields},password_hash FROM users
+    WHERE ${column}=$1 AND is_verified`, [identifier]);
+  return rows[0];
+}
+
+route('signin', passwordLimit, async (req, res) => {
   const { identifier, password } = req.body;
-
-  if (!identifier || !password) {
-    return res.status(400).json({ message: 'Email/username and password are required.' });
+  if (!identifier || !password) return invalid(res, 'Enter your credentials.');
+  const user = await lookup(identifier);
+  if (!user?.password_hash || !await bcrypt.compare(password, user.password_hash)) {
+    return invalid(res, 'Invalid credentials.');
   }
-
-  try {
-    const isEmail = identifier.includes('@');
-    const result = await pool.query(
-      isEmail
-        ? 'SELECT id, email, password_hash, is_verified FROM users WHERE email = $1'
-        : 'SELECT id, email, password_hash, is_verified FROM users WHERE username = $1',
-      [identifier]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'No account found.' });
-    }
-
-    const user = result.rows[0];
-
-    if (!user.is_verified) {
-      return res.status(400).json({ message: 'Account not verified. Please sign up again.' });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
-      return res.status(400).json({ message: 'Incorrect password.' });
-    }
-
-    res.status(200).json({
-      message: 'Credentials verified.',
-      email: user.email,
-    });
-  } catch (error) {
-    console.error('Signin Error');
-    res.status(500).json({ message: 'Server error. Please try again later.' });
-  }
+  await grants.revoke(req, res, 'signin');
+  await grants.revoke(req, res, 'password');
+  await grants.issue(res, 'password', user);
+  res.json({ email: user.email });
 });
 
-// ============================================
-// POST /api/signin/send-otp
-// Sends sign-in OTP via email
-// ============================================
-app.post('/api/signin/send-otp', authLimit, validateBody, sendLimit, async (req, res) => {
-  const { email } = req.body;
-  const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
-
-  if (!email || !channel) {
-    return res.status(400).json({ message: 'Email and channel are required.' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT id, email FROM users WHERE email = $1 AND is_verified = TRUE',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'User not found.' });
-    }
-
-    const user = result.rows[0];
-    const otp = generateOtp();
-    const expiresAt = otpExpiry(10);
-
-    if (channel === 'email') {
-      await pool.query(
-        'UPDATE users SET signin_otp = $1, signin_otp_expires_at = $2 WHERE email = $3',
-        [otp, expiresAt, email]
-      );
-      try {
-        await sendEmailOtp(email, otp, 'Your Sign In Verification Code', 'Sign In Verification');
-      } catch (emailErr) {
-        console.error('Sign-in Email Error');
-        return res.status(500).json({ message: 'Failed to send verification email.' });
-      }
-      res.status(200).json({ message: 'OTP sent to your email.' });
-    } else {
-      return res.status(400).json({ message: 'Invalid channel. Use "email".' });
-    }
-  } catch (error) {
-    console.error('Send Sign-In OTP Error');
-    res.status(500).json({ message: 'Server error. Please try again later.' });
-  }
+route('signin/send-otp', sendLimit, async (req, res) => {
+  const { email, channel } = req.body;
+  if (!email || channel !== 'email') return invalid(res);
+  const user = await grants.read(req, 'password', { email });
+  if (!user) return invalid(res);
+  await send(req, res, user, 'signin', 'Verify your sign-in');
 });
 
-// ============================================
-// POST /api/signin/verify-otp
-// Verifies sign-in OTP (email)
-// ============================================
-app.post('/api/signin/verify-otp', authLimit, validateBody, verifyLimit, async (req, res) => {
-  const { email, otp } = req.body;
-  const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
-
-  if (!email || !otp || !channel) {
-    return res.status(400).json({ message: 'Email, OTP, and channel are required.' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT id, username, email, signin_otp, signin_otp_expires_at FROM users WHERE email = $1',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'User not found.' });
-    }
-
-    const user = result.rows[0];
-
-    if (channel === 'email') {
-      if (new Date() > new Date(user.signin_otp_expires_at)) {
-        return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
-      }
-      if (user.signin_otp !== otp) {
-        return res.status(400).json({ message: 'Invalid OTP. Please try again.' });
-      }
-      await pool.query(
-        'UPDATE users SET signin_otp = NULL, signin_otp_expires_at = NULL WHERE email = $1',
-        [email]
-      );
-    } else {
-      return res.status(400).json({ message: 'Invalid channel.' });
-    }
-
-    res.status(200).json({
-      message: 'Sign-in successful!',
-      user: { id: user.id, username: user.username, email: user.email },
-    });
-  } catch (error) {
-    console.error('Verify Sign-In OTP Error');
-    res.status(500).json({ message: 'Server error during verification.' });
-  }
+route('signin/verify-otp', verifyLimit, async (req, res) => {
+  const user = await consumeCode(req, 'signin');
+  if (!user) return invalid(res);
+  const password = await grants.read(req, 'password', { consume: true, email: user.email });
+  if (!password || password.id !== user.id) return invalid(res);
+  await login(req, res, user);
 });
 
-// ============================================
-// POST /api/signin/forgot-password/lookup
-// Looks up user, returns masked email
-// ============================================
-app.post('/api/signin/forgot-password/lookup', authLimit, validateBody, lookupLimit, async (req, res) => {
-  const { identifier } = req.body;
-
-  if (!identifier) {
-    return res.status(400).json({ message: 'Email or username is required.' });
-  }
-
-  try {
-    const isEmail = identifier.includes('@');
-    const result = await pool.query(
-      isEmail
-        ? 'SELECT id, email FROM users WHERE email = $1 AND is_verified = TRUE'
-        : 'SELECT id, email FROM users WHERE username = $1 AND is_verified = TRUE',
-      [identifier]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'No verified account found.' });
-    }
-
-    const user = result.rows[0];
-    res.status(200).json({
-      email: user.email,
-      maskedEmail: maskEmail(user.email),
-    });
-  } catch (error) {
-    console.error('Forgot Password Lookup Error');
-    res.status(500).json({ message: 'Server error. Please try again later.' });
-  }
+route('signin/forgot-password/lookup', lookupLimit, async (req, res) => {
+  const user = await lookup(req.body.identifier);
+  if (!user) return invalid(res, 'No verified account found.');
+  res.json({ email: user.email, maskedEmail: maskEmail(user.email) });
 });
 
-// ============================================
-// POST /api/signin/forgot-password/send-otp
-// Sends password reset OTP via email
-// ============================================
-app.post('/api/signin/forgot-password/send-otp', authLimit, validateBody, sendLimit, async (req, res) => {
-  const { email } = req.body;
-  const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
-
-  if (!email || !channel) {
-    return res.status(400).json({ message: 'Email and channel are required.' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT id, email FROM users WHERE email = $1 AND is_verified = TRUE',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'No verified account found with this email.' });
-    }
-
-    const user = result.rows[0];
-    const otp = generateOtp();
-    const expiresAt = otpExpiry(10);
-
-    if (channel === 'email') {
-      await pool.query(
-        'UPDATE users SET reset_otp = $1, reset_otp_expires_at = $2 WHERE email = $3',
-        [otp, expiresAt, email]
-      );
-      try {
-        await sendEmailOtp(email, otp, 'Your Password Reset Code', 'Password Reset');
-      } catch (emailErr) {
-        console.error('Forgot Password Email Error');
-        return res.status(500).json({ message: 'Failed to send reset email.' });
-      }
-      res.status(200).json({ message: 'Reset code sent to your email.' });
-    } else {
-      return res.status(400).json({ message: 'Invalid method. Use "email".' });
-    }
-  } catch (error) {
-    console.error('Forgot Password Send OTP Error');
-    res.status(500).json({ message: 'Server error. Please try again later.' });
-  }
+route('signin/forgot-password/send-otp', sendLimit, async (req, res) => {
+  const { email, channel } = req.body;
+  if (!email || channel !== 'email') return invalid(res);
+  const user = await lookup(email);
+  if (!user || user.email !== email) return invalid(res);
+  await send(req, res, user, 'reset', 'Reset your password');
 });
 
-// ============================================
-// POST /api/signin/forgot-password/verify-and-reset
-// Verifies OTP and resets password
-// ============================================
-app.post('/api/signin/forgot-password/verify-and-reset', authLimit, validateBody, verifyLimit, async (req, res) => {
-  const { email, otp, newPassword } = req.body;
-  const channel = (req.body.channel || req.body.method || '').trim().toLowerCase();
-
-  if (!email || !otp || !channel || !newPassword) {
-    return res.status(400).json({ message: 'All fields are required.' });
-  }
-
-  if (newPassword.length < 6) {
-    return res.status(400).json({ message: 'Password must be at least 6 characters.' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT id, reset_otp, reset_otp_expires_at FROM users WHERE email = $1',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'User not found.' });
-    }
-
-    const user = result.rows[0];
-
-    if (channel === 'email') {
-      if (new Date() > new Date(user.reset_otp_expires_at)) {
-        return res.status(400).json({ message: 'Reset code has expired. Please request a new one.' });
-      }
-      if (user.reset_otp !== otp) {
-        return res.status(400).json({ message: 'Invalid reset code.' });
-      }
-    } else {
-      return res.status(400).json({ message: 'Invalid channel.' });
-    }
-
-    const newHash = await bcrypt.hash(newPassword, 10);
-
-    await pool.query(
-      `UPDATE users SET
-        password_hash = $1,
-        reset_otp = NULL, reset_otp_expires_at = NULL
-       WHERE email = $2`,
-      [newHash, email]
-    );
-
-    res.status(200).json({ message: 'Password reset successfully!' });
-  } catch (error) {
-    console.error('Reset Password Error');
-    res.status(500).json({ message: 'Server error during password reset.' });
-  }
+route('signin/forgot-password/verify-and-reset', verifyLimit, async (req, res) => {
+  if (!validPassword(req.body.newPassword)) return invalid(res, 'Check your password length.');
+  const user = await consumeCode(req, 'reset');
+  if (!user) return invalid(res);
+  const hash = await bcrypt.hash(req.body.newPassword, 10);
+  const result = await pool.query(`UPDATE users SET password_hash=$1, auth_version=auth_version+1
+    WHERE id=$2 AND auth_version=$3`, [hash, user.id, user.auth_version]);
+  if (!result.rowCount) return invalid(res);
+  await grants.revoke(req, res, 'session');
+  res.json({ message: 'Password reset successfully.' });
 });
 
-// ============================================
-// POST /api/auth/google
-// Google OAuth: Verify token and sign in/up
-// ============================================
-app.post('/api/auth/google', authLimit, validateBody, async (req, res) => {
-  const { credential } = req.body;
-
-  if (!credential) {
-    return res.status(400).json({ message: 'Google credential is required.' });
-  }
-
+route('auth/google', async (req, res) => {
+  if (!req.body.credential) return invalid(res);
+  if (!process.env.GOOGLE_CLIENT_ID) return res.sendStatus(503);
+  let payload;
   try {
     const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      idToken: req.body.credential, audience: process.env.GOOGLE_CLIENT_ID
     });
-
-    const payload = ticket.getPayload();
-    const { sub: googleId, email, name } = payload;
-
-    if (!email) {
-      return res.status(400).json({ message: 'Could not retrieve email from Google.' });
-    }
-
-    const existingUser = await pool.query(
-      'SELECT id, username, email, google_id, is_verified FROM users WHERE email = $1',
-      [email]
-    );
-
-    let user;
-
-    if (existingUser.rows.length > 0) {
-      user = existingUser.rows[0];
-      if (!user.google_id) {
-        await pool.query(
-          'UPDATE users SET google_id = $1, is_verified = TRUE WHERE email = $2',
-          [googleId, email]
-        );
-      } else if (!user.is_verified) {
-        await pool.query('UPDATE users SET is_verified = TRUE WHERE email = $1', [email]);
-      }
-    } else {
-      const username = email.split('@')[0] + '_' + crypto.randomInt(1000);
-      const fullName = name || email.split('@')[0];
-      const insertResult = await pool.query(
-        `INSERT INTO users (username, full_name, email, google_id, password_hash, is_verified)
-         VALUES ($1, $2, $3, $4, '', TRUE)
-         RETURNING id, username, email`,
-        [username, fullName, email, googleId]
-      );
-      user = insertResult.rows[0];
-    }
-
-    const finalUser = await pool.query(
-      'SELECT id, username, email FROM users WHERE email = $1',
-      [email]
-    );
-
-    res.status(200).json({
-      message: 'Google sign-in successful!',
-      user: finalUser.rows[0],
-    });
-  } catch (error) {
-    console.error('Google Auth Error');
-    res.status(500).json({ message: 'Google authentication failed. Please try again.' });
+    payload = ticket.getPayload();
+  } catch {
+    return invalid(res, 'Google authentication failed.');
   }
+  const { sub, email, email_verified, name } = payload || {};
+  if (!sub || !email || email_verified !== true) return invalid(res, 'Verified Google account required.');
+  const { rows } = await pool.query(`SELECT ${fields},google_id,is_verified FROM users
+    WHERE google_id=$1 OR lower(email)=lower($2)`, [sub, email]);
+  if (rows.length) {
+    const user = rows[0];
+    if (rows.length !== 1 || !user.is_verified || user.google_id !== sub ||
+        user.email.toLowerCase() !== email.toLowerCase()) {
+      return res.status(409).json({ message: 'Please use the original sign-in method for this account.' });
+    }
+    return login(req, res, user);
+  }
+  const username = email.split('@')[0] + '_' + crypto.randomBytes(5).toString('hex');
+  const created = await pool.query(`INSERT INTO users
+    (username,full_name,email,google_id,password_hash,is_verified,is_email_verified)
+    VALUES ($1,$2,$3,$4,'',true,true) RETURNING ${fields}`, [username, name || username, email, sub]);
+  await login(req, res, created.rows[0]);
 });
 
-// CRITICAL FOR VERCEL: Export instead of app.listen()
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
-  if (error.status === 400 || error.status === 413) {
-    return res.status(error.status).json({ message: 'Invalid request.' });
-  }
+  if (error.code === '23505') return invalid(res, 'Email or username already registered.');
+  if ([400, 413].includes(error.status)) return res.status(error.status).json({ message: 'Invalid request.' });
   console.error('Authentication service unavailable');
   res.status(503).json({ message: 'Temporarily unavailable. Please try again later.' });
 });

@@ -262,10 +262,7 @@
 
             // Sign-in success!
             if (countdownInterval) clearInterval(countdownInterval);
-            localStorage.setItem('user', JSON.stringify({
-                username: data.user.username,
-                email: data.user.email
-            }));
+
             window.location.href = '../landing.html';
         } catch (err) {
             otpVerifyError.textContent = 'Network error. Please try again.';
