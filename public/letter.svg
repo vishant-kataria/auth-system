@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#fff9e9" stroke="#813e30" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .paper { animation: fold .6s .12s both; }
+      .flap { animation: crease .6s .12s both; }
+      .seal { animation: fade .24s .22s both; }
+      .wind { animation: fade .28s .44s reverse both; }
+    }
+    @keyframes fold {
+      from { d: path("M12 26 L88 26 L88 76 L12 76 Z"); }
+      to { d: path("M6 43 L95 12 L68 88 L43 60 Z"); }
+    }
+    @keyframes crease {
+      from { d: path("M12 26 L50 55 L88 26 L50 55 Z"); }
+      to { d: path("M36 56 L36 84 L95 12 L43 60 Z"); }
+    }
+    @keyframes fade { to { opacity: 0; } }
+  </style>
+  <path class="paper" d="M12 26 L88 26 L88 76 L12 76 Z"/>
+  <path class="flap" fill="#ffd298" d="M12 26 L50 55 L88 26 L50 55 Z"/>
+  <g class="seal">
+    <path d="M13 75L43 51M87 75L57 51"/>
+    <path fill="#ce503c" d="M50 62C28 49 46 39 50 48C54 39 72 49 50 62Z"/>
+  </g>
+  <path class="wind" stroke="#c86b46" d="M9 69L22 62M5 85L22 74M19 91L25 86"/>
+</svg>

@@ -1,7 +1,7 @@
 // ============================================
 // Sign-in Page Logic
 // Multi-step flow: Credentials → OTP Method → OTP Verify
-// Forgot Password: Identifier → Method (email/phone) → OTP + Reset
+// Forgot Password: Identifier → Confirm email → OTP + Reset
 // ============================================
 
 (function () {
@@ -43,8 +43,6 @@
 
     // --- State ---
     let userEmail = '';
-    let otpMethod = ''; // 'email' or 'phone'
-    let forgotResetMethod = ''; // 'email' or 'phone'
     let countdownInterval = null;
 
     // ============================================
@@ -184,18 +182,9 @@
                 return;
             }
 
-            // Credentials verified — move to OTP method selection
+            // Credentials verified — move to email confirmation
             userEmail = data.email;
             document.getElementById('otp-masked-email').textContent = 'Send code to ' + maskEmail(data.email);
-
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // const smsBtn = document.getElementById('otp-sms-btn');
-            // if (data.maskedPhone) {
-            //     document.getElementById('otp-masked-phone').textContent = 'Send code to ' + data.maskedPhone;
-            //     smsBtn.classList.remove('hidden');
-            // } else {
-            //     smsBtn.classList.add('hidden');
-            // }
 
             showStep('otpMethod');
             setLoading(signinBtn, false, 'Sign In');
@@ -206,28 +195,20 @@
     });
 
     // ============================================
-    // Step 2: OTP Method Selection
+    // Step 2: email confirmation
     // ============================================
     document.getElementById('otp-email-btn').addEventListener('click', () => {
-        otpMethod = 'email';
-        sendSigninOtp('email');
+        sendSigninOtp();
     });
 
-    // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-    // document.getElementById('otp-sms-btn').addEventListener('click', () => {
-    //     otpMethod = 'phone';
-    //     sendSigninOtp('phone');
-    // });
-
-    async function sendSigninOtp(method) {
-        otpMethod = method;
+    async function sendSigninOtp() {
         otpMethodError.textContent = '';
 
         try {
             const response = await fetch('/api/signin/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: userEmail, channel: method }),
+                body: JSON.stringify({ email: userEmail, channel: 'email' }),
             });
 
             const data = await response.json();
@@ -237,9 +218,7 @@
                 return;
             }
 
-            const destination = method === 'email'
-                ? maskEmail(userEmail)
-                : document.getElementById('otp-masked-phone').textContent.replace('Send code to ', '');
+            const destination = maskEmail(userEmail);
             document.getElementById('otp-destination').textContent = destination;
 
             clearOtpInputs();
@@ -270,7 +249,7 @@
             const response = await fetch('/api/signin/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: userEmail, otp, channel: otpMethod }),
+                body: JSON.stringify({ email: userEmail, otp, channel: 'email' }),
             });
 
             const data = await response.json();
@@ -296,7 +275,7 @@
 
     // Resend OTP
     resendOtpBtn.addEventListener('click', () => {
-        sendSigninOtp(otpMethod);
+        sendSigninOtp();
     });
 
     // ============================================
@@ -338,16 +317,8 @@
             // Store email for next steps
             userEmail = data.email;
 
-            // Show method selection
+            // Show email confirmation
             document.getElementById('forgot-masked-email').textContent = 'Send code to ' + data.maskedEmail;
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // const forgotPhoneBtn = document.getElementById('forgot-phone-btn');
-            // if (data.maskedPhone) {
-            //     document.getElementById('forgot-masked-phone').textContent = 'Send code to ' + data.maskedPhone;
-            //     forgotPhoneBtn.classList.remove('hidden');
-            // } else {
-            //     forgotPhoneBtn.classList.add('hidden');
-            // }
 
             showStep('forgotMethod');
             setLoading(findAccountBtn, false, 'Find Account');
@@ -358,28 +329,20 @@
     });
 
     // ============================================
-    // Forgot Password: Step 2 — Choose method
+    // Forgot Password: Step 2 — Confirm email
     // ============================================
     document.getElementById('forgot-email-btn').addEventListener('click', () => {
-        forgotResetMethod = 'email';
-        sendForgotOtp('email');
+        sendForgotOtp();
     });
 
-    // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-    // document.getElementById('forgot-phone-btn').addEventListener('click', () => {
-    //     forgotResetMethod = 'phone';
-    //     sendForgotOtp('phone');
-    // });
-
-    async function sendForgotOtp(method) {
-        forgotResetMethod = method;
+    async function sendForgotOtp() {
         forgotMethodError.textContent = '';
 
         try {
             const response = await fetch('/api/signin/forgot-password/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: userEmail, channel: method }),
+                body: JSON.stringify({ email: userEmail, channel: 'email' }),
             });
 
             const data = await response.json();
@@ -389,9 +352,7 @@
                 return;
             }
 
-            const destination = method === 'email'
-                ? document.getElementById('forgot-masked-email').textContent.replace('Send code to ', '')
-                : document.getElementById('forgot-masked-phone').textContent.replace('Send code to ', '');
+            const destination = document.getElementById('forgot-masked-email').textContent.replace('Send code to ', '');
             document.getElementById('reset-destination').textContent = destination;
 
             showStep('resetPassword');
@@ -427,7 +388,7 @@
             const response = await fetch('/api/signin/forgot-password/verify-and-reset', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: userEmail, otp, channel: forgotResetMethod, newPassword }),
+                body: JSON.stringify({ email: userEmail, otp, channel: 'email', newPassword }),
             });
 
             const data = await response.json();

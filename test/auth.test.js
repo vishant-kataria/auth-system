@@ -5,10 +5,21 @@ const assert = require('node:assert/strict');
 const { PGlite } = require('@electric-sql/pglite');
 const db = new PGlite();
 require.cache[require.resolve('../api/db')] = { exports: db };
-process.env.SENDGRID_API_KEY = 'SG.test.test';
+process.env.RESEND_API_KEY = 're_test';
+process.env.RESEND_FROM = 'auth@example.org';
 process.env.VERCEL = '1';
 const mail = [];
-require('@sendgrid/mail').send = async msg => mail.push(msg.text.match(/\d{6}/)[0]);
+const nativeFetch = global.fetch;
+global.fetch = async (url, options) => {
+  if (String(url).startsWith('http://127.0.0.1:')) return nativeFetch(url, options);
+  assert.equal(url, 'https://api.resend.com/emails');
+  assert.equal(options.headers.Authorization, 'Bearer re_test');
+  const msg = JSON.parse(options.body);
+  assert.equal(msg.from, 'auth@example.org');
+  assert.deepEqual(msg.to, ['tester@example.org']);
+  mail.push(msg.text.match(/\d{6}/)[0]);
+  return Response.json({ id: 'mock-id' });
+};
 const app = require('../api/index');
 let server;
 
@@ -16,14 +27,14 @@ before(async () => {
   await db.exec(`CREATE TABLE users (
     id serial PRIMARY KEY, username text UNIQUE, full_name text, email text UNIQUE,
     password_hash text, otp text, otp_expires_at timestamp, is_email_verified boolean,
-    is_verified boolean, phone_number text, signin_otp text, signin_otp_expires_at timestamp,
-    reset_otp text, reset_otp_expires_at timestamp, reset_phone_otp text,
-    reset_phone_otp_expires_at timestamp
+    is_verified boolean, signin_otp text, signin_otp_expires_at timestamp,
+    reset_otp text, reset_otp_expires_at timestamp
   )`);
   server = app.listen(0, '127.0.0.1');
   await require('node:events').once(server, 'listening');
 });
 after(async () => {
+  global.fetch = nativeFetch;
   server?.close();
   await db.close();
 });

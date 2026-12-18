@@ -42,6 +42,6 @@ Set environment variables in the server process before testing connected feature
 | Database | `DATABASE_URL` |
 | Google sign-in | `GOOGLE_CLIENT_ID` |
 | SMS | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` |
-| Email | `SENDGRID_API_KEY` |
+| Email | `RESEND_API_KEY` |
 
 Read [the API handler](api/index.js), [database adapter](api/db.js) and [authentication limits](lib/auth-limits.js) together when tracing a request. Keep credentials out of browser scripts. The database reset utility is destructive and is not part of normal startup.

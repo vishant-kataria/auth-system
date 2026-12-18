@@ -9,12 +9,9 @@
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="signin.css">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="/scenes.js"></script>
 </head>
 <body>
-    <!-- Aurora Background -->
-    <div class="aurora-bg">
-        <div class="aurora-glow"></div>
-    </div>
 
     <div class="form-container">
         <!-- Close Button -->
@@ -28,7 +25,7 @@
 
         <!-- Step 1: Credentials -->
         <div id="step-credentials" class="form-step active">
-            <h2>Welcome Back</h2>
+            <h2>Welcome back</h2>
             <p class="subtitle">Sign in to your account</p>
             <form id="credentialsForm">
                 <div class="form-group">
@@ -39,7 +36,7 @@
                     <label for="signin-password">Password</label>
                     <input type="password" id="signin-password" name="password" placeholder="Enter your password" minlength="6" required>
                     <div class="forgot-links" style="justify-content: flex-end;">
-                        <a href="#" id="forgot-password-link" class="forgot-link">Forget Password</a>
+                        <a href="#" id="forgot-password-link" class="forgot-link">Forgot password?</a>
                     </div>
                 </div>
                 <p id="credentials-error" class="error-msg"></p>
@@ -59,8 +56,8 @@
             </div>
             <div class="g_id_signin"
                  data-type="standard"
-                 data-shape="rectangular"
-                 data-theme="filled_black"
+                 data-shape="pill"
+                 data-theme="outline"
                  data-text="continue_with"
                  data-size="large"
                  data-logo_alignment="left"
@@ -70,10 +67,10 @@
             <p class="form-footer">Don't have an account? <a href="../signup/signup.html" class="form-link">Sign Up</a></p>
         </div>
 
-        <!-- Step 2: Choose OTP Method -->
+        <!-- Step 2: Confirm email -->
         <div id="step-otp-method" class="form-step hidden">
             <h2>Verify Identity</h2>
-            <p class="subtitle">Choose how you'd like to receive your verification code</p>
+            <p class="subtitle">Send a verification code to your email.</p>
             <div class="otp-method-options">
                 <button type="button" id="otp-email-btn" class="otp-method-card">
                     <div class="otp-method-icon">
@@ -87,20 +84,6 @@
                         <span id="otp-masked-email" class="otp-method-detail">Send code to your email</span>
                     </div>
                 </button>
-                <!-- ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-                <button type="button" id="otp-sms-btn" class="otp-method-card hidden">
-                    <div class="otp-method-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
-                            <path d="M12 18h.01"/>
-                        </svg>
-                    </div>
-                    <div class="otp-method-text">
-                        <span class="otp-method-title">Mobile SMS</span>
-                        <span id="otp-masked-phone" class="otp-method-detail">Send code via SMS</span>
-                    </div>
-                </button>
-                -->
             </div>
             <p id="otp-method-error" class="error-msg"></p>
             <button type="button" id="back-to-credentials" class="btn btn-secondary btn-block mt-1">Back</button>
@@ -144,10 +127,10 @@
             </form>
         </div>
 
-        <!-- Step 5: Forgot Password — Choose method (email or phone) -->
+        <!-- Step 5: Forgot Password — Confirm email (email) -->
         <div id="step-forgot-method" class="form-step hidden">
-            <h2>Choose Reset Method</h2>
-            <p class="subtitle">How would you like to receive your reset code?</p>
+            <h2>Reset your password</h2>
+            <p class="subtitle">Send a reset code to your email.</p>
             <div class="otp-method-options">
                 <button type="button" id="forgot-email-btn" class="otp-method-card">
                     <div class="otp-method-icon">
@@ -161,20 +144,6 @@
                         <span id="forgot-masked-email" class="otp-method-detail">Send code to your email</span>
                     </div>
                 </button>
-                <!-- ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-                <button type="button" id="forgot-phone-btn" class="otp-method-card hidden">
-                    <div class="otp-method-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
-                            <path d="M12 18h.01"/>
-                        </svg>
-                    </div>
-                    <div class="otp-method-text">
-                        <span class="otp-method-title">Mobile SMS</span>
-                        <span id="forgot-masked-phone" class="otp-method-detail">Send code via SMS</span>
-                    </div>
-                </button>
-                -->
             </div>
             <p id="forgot-method-error" class="error-msg"></p>
             <button type="button" id="back-from-forgot-method" class="btn btn-secondary btn-block mt-1">Back</button>

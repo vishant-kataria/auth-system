@@ -8,103 +8,10 @@
     <link rel="icon" href="../fevicone_new_best.png" type="image/png">
     <link rel="stylesheet" href="../style.css">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <style>
-        /* Signup OTP digit boxes — inline to avoid caching issues */
-        #email-otp-digits {
-            display: flex !important;
-            flex-wrap: nowrap !important;
-            gap: 0.5rem;
-            justify-content: center;
-            margin-bottom: 1.2rem;
-        }
-        /* ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        #phone-otp-digits {
-            display: flex !important;
-            flex-wrap: nowrap !important;
-            gap: 0.5rem;
-            justify-content: center;
-            margin-bottom: 1.2rem;
-        }
-        */
 
-        #email-otp-digits .otp-digit {
-            width: 46px !important;
-            height: 54px !important;
-            min-width: 46px;
-            max-width: 46px;
-            text-align: center;
-            font-size: 1.4rem;
-            font-weight: 700;
-            font-family: inherit;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 10px;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            outline: none;
-            background: #1c1c1e;
-            color: #ffffff;
-            padding: 0;
-            flex-shrink: 0;
-            flex-grow: 0;
-        }
-        /* ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        #phone-otp-digits .otp-digit {
-            width: 46px !important;
-            height: 54px !important;
-            min-width: 46px;
-            max-width: 46px;
-            text-align: center;
-            font-size: 1.4rem;
-            font-weight: 700;
-            font-family: inherit;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 10px;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            outline: none;
-            background: #1c1c1e;
-            color: #ffffff;
-            padding: 0;
-            flex-shrink: 0;
-            flex-grow: 0;
-        }
-        */
-
-        #email-otp-digits .otp-digit:focus {
-            border-color: rgba(255, 255, 255, 0.25);
-            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
-        }
-        /* ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        #phone-otp-digits .otp-digit:focus {
-            border-color: rgba(255, 255, 255, 0.25);
-            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
-        }
-        */
-
-        #email-otp-digits .otp-digit.filled {
-            border-color: rgba(255, 255, 255, 0.3);
-        }
-        /* ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        #phone-otp-digits .otp-digit.filled {
-            border-color: rgba(255, 255, 255, 0.3);
-        }
-        */
-
-        #email-otp-digits .otp-digit:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-        /* ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        #phone-otp-digits .otp-digit:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-        */
-    </style>
+    <script src="/scenes.js"></script>
 </head>
 <body>
-    <!-- Aurora Background -->
-    <div class="aurora-bg">
-        <div class="aurora-glow"></div>
-    </div>
 
     <div class="form-container">
         <!-- Close Button -->
@@ -133,12 +40,6 @@
                     <label for="email">Email</label>
                     <input type="email" id="email" name="email" placeholder="you@example.com" required>
                 </div>
-                <!-- ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-                <div class="form-group">
-                    <label for="phoneNumber">Phone Number</label>
-                    <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="+91 9876543210" required>
-                </div>
-                -->
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password" placeholder="Min 6 characters" minlength="6" required>
@@ -164,8 +65,8 @@
             </div>
             <div class="g_id_signin"
                  data-type="standard"
-                 data-shape="rectangular"
-                 data-theme="filled_black"
+                 data-shape="pill"
+                 data-theme="outline"
                  data-text="continue_with"
                  data-size="large"
                  data-logo_alignment="left"
@@ -173,7 +74,7 @@
             </div>
         </div>
 
-        <!-- Step 2: Dual OTP Verification -->
+        <!-- Step 2: Email OTP Verification -->
         <div id="step-2" class="form-step hidden">
             <h2>Verify Your Account</h2>
             <p class="subtitle">Enter the code sent to your email.</p>
@@ -207,36 +108,6 @@
                 <button type="button" id="verifyEmailBtn" class="btn btn-primary btn-block btn-verify-otp">Verify Email</button>
             </div>
 
-            <!-- ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            <div class="otp-verify-card" id="phone-otp-card">
-                <div class="otp-verify-card-header">
-                    <div class="otp-verify-card-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>
-                        </svg>
-                    </div>
-                    <div class="otp-verify-card-info">
-                        <span class="otp-verify-card-title">Phone Verification</span>
-                        <span id="display-phone" class="otp-verify-card-dest"></span>
-                    </div>
-                    <div id="phone-verified-badge" class="verified-badge hidden">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        Verified
-                    </div>
-                </div>
-                <div class="otp-input-group" id="phone-otp-digits">
-                    <input type="text" class="otp-digit signup-otp-digit" maxlength="1" pattern="\d" inputmode="numeric" data-index="0">
-                    <input type="text" class="otp-digit signup-otp-digit" maxlength="1" pattern="\d" inputmode="numeric" data-index="1">
-                    <input type="text" class="otp-digit signup-otp-digit" maxlength="1" pattern="\d" inputmode="numeric" data-index="2">
-                    <input type="text" class="otp-digit signup-otp-digit" maxlength="1" pattern="\d" inputmode="numeric" data-index="3">
-                    <input type="text" class="otp-digit signup-otp-digit" maxlength="1" pattern="\d" inputmode="numeric" data-index="4">
-                    <input type="text" class="otp-digit signup-otp-digit" maxlength="1" pattern="\d" inputmode="numeric" data-index="5">
-                </div>
-                <p id="phone-otp-error" class="error-msg"></p>
-                <button type="button" id="verifyPhoneBtn" class="btn btn-primary btn-block btn-verify-otp">Verify Phone</button>
-            </div>
-            -->
-
             <p id="step2-error" class="error-msg"></p>
             <button type="button" id="createAccountBtn" class="btn btn-primary btn-block" disabled>Create Account</button>
             <button type="button" id="backToStep1" class="btn btn-secondary btn-block mt-1">Back</button>
@@ -251,19 +122,12 @@
         const step2Error = document.getElementById('step2-error');
         const signupBtn = document.getElementById('signupBtn');
         const verifyEmailBtn = document.getElementById('verifyEmailBtn');
-        // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        // const verifyPhoneBtn = document.getElementById('verifyPhoneBtn');
         const createAccountBtn = document.getElementById('createAccountBtn');
         const emailOtpError = document.getElementById('email-otp-error');
-        // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        // const phoneOtpError = document.getElementById('phone-otp-error');
 
         let userEmail = '';
-        let isEmailVerified = false;
-        // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        // let isPhoneVerified = false;
 
-        // --- OTP Digit Input Handling (reusable for both groups) ---
+        // --- OTP Digit Input Handling ---
         function setupOtpDigitGroup(containerId) {
             const container = document.getElementById(containerId);
             const digits = container.querySelectorAll('.otp-digit');
@@ -320,17 +184,6 @@
 
         // Initialize email OTP digit group
         setupOtpDigitGroup('email-otp-digits');
-        // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        // setupOtpDigitGroup('phone-otp-digits');
-
-        function checkBothVerified() {
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // Original: if (isEmailVerified && isPhoneVerified) {
-            if (isEmailVerified) {
-                createAccountBtn.disabled = false;
-                createAccountBtn.classList.add('ready');
-            }
-        }
 
         // Step 1: Submit signup form
         signupForm.addEventListener('submit', async (e) => {
@@ -340,8 +193,6 @@
             const username = document.getElementById('username').value.trim();
             const fullName = document.getElementById('fullName').value.trim();
             const email = document.getElementById('email').value.trim();
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // const phoneNumber = document.getElementById('phoneNumber').value.trim();
             const password = document.getElementById('password').value;
             const confirmPassword = document.getElementById('confirmPassword').value;
 
@@ -355,7 +206,7 @@
             }
 
             signupBtn.disabled = true;
-            signupBtn.textContent = 'Sending codes...';
+            signupBtn.textContent = 'Sending code...';
 
             try {
                 const response = await fetch('/api/signup', {
@@ -374,8 +225,6 @@
 
                 userEmail = email;
                 document.getElementById('display-email').textContent = email;
-                // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-                // document.getElementById('display-phone').textContent = phoneNumber;
 
                 step1.classList.remove('active');
                 step1.classList.add('hidden');
@@ -419,14 +268,14 @@
                     return;
                 }
 
-                isEmailVerified = true;
                 document.getElementById('email-otp-card').classList.add('verified');
                 document.getElementById('email-verified-badge').classList.remove('hidden');
                 disableDigitGroup('email-otp-digits');
                 verifyEmailBtn.disabled = true;
                 verifyEmailBtn.textContent = '✓ Verified';
                 verifyEmailBtn.classList.add('btn-verified');
-                checkBothVerified();
+                createAccountBtn.disabled = false;
+                createAccountBtn.classList.add('ready');
             } catch (err) {
                 emailOtpError.textContent = 'Network error. Please try again.';
                 verifyEmailBtn.disabled = false;
@@ -434,51 +283,7 @@
             }
         });
 
-        // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-        // // Verify Phone OTP
-        // verifyPhoneBtn.addEventListener('click', async () => {
-        //     phoneOtpError.textContent = '';
-        //     const otp = getDigitGroupValue('phone-otp-digits');
-        //
-        //     if (!otp || otp.length !== 6) {
-        //         phoneOtpError.textContent = 'Please enter the 6-digit phone code.';
-        //         return;
-        //     }
-        //
-        //     verifyPhoneBtn.disabled = true;
-        //     verifyPhoneBtn.textContent = 'Verifying...';
-        //
-        //     try {
-        //         const response = await fetch('/api/signup/verify-phone', {
-        //             method: 'POST',
-        //             headers: { 'Content-Type': 'application/json' },
-        //             body: JSON.stringify({ email: userEmail, otp }),
-        //         });
-        //         const data = await response.json();
-        //
-        //         if (!response.ok) {
-        //             phoneOtpError.textContent = data.message;
-        //             verifyPhoneBtn.disabled = false;
-        //             verifyPhoneBtn.textContent = 'Verify Phone';
-        //             return;
-        //         }
-        //
-        //         isPhoneVerified = true;
-        //         document.getElementById('phone-otp-card').classList.add('verified');
-        //         document.getElementById('phone-verified-badge').classList.remove('hidden');
-        //         disableDigitGroup('phone-otp-digits');
-        //         verifyPhoneBtn.disabled = true;
-        //         verifyPhoneBtn.textContent = '✓ Verified';
-        //         verifyPhoneBtn.classList.add('btn-verified');
-        //         checkBothVerified();
-        //     } catch (err) {
-        //         phoneOtpError.textContent = 'Network error. Please try again.';
-        //         verifyPhoneBtn.disabled = false;
-        //         verifyPhoneBtn.textContent = 'Verify Phone';
-        //     }
-        // });
-
-        // Create Account (both verified)
+        // Create Account
         createAccountBtn.addEventListener('click', async () => {
             step2Error.textContent = '';
             createAccountBtn.disabled = true;
@@ -520,28 +325,15 @@
             step1.classList.add('active');
             signupBtn.disabled = false;
             signupBtn.textContent = 'Continue';
-            isEmailVerified = false;
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // isPhoneVerified = false;
             createAccountBtn.disabled = true;
             createAccountBtn.classList.remove('ready');
             clearDigitGroup('email-otp-digits');
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // clearDigitGroup('phone-otp-digits');
-            // document.getElementById('phone-verified-badge').classList.add('hidden');
-            // document.getElementById('phone-otp-card').classList.remove('verified');
             document.getElementById('email-verified-badge').classList.add('hidden');
             document.getElementById('email-otp-card').classList.remove('verified');
             verifyEmailBtn.disabled = false;
             verifyEmailBtn.textContent = 'Verify Email';
             verifyEmailBtn.classList.remove('btn-verified');
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // verifyPhoneBtn.disabled = false;
-            // verifyPhoneBtn.textContent = 'Verify Phone';
-            // verifyPhoneBtn.classList.remove('btn-verified');
             emailOtpError.textContent = '';
-            // ===== PHONE VERIFICATION DISABLED (Twilio is paid) — uncomment when ready =====
-            // phoneOtpError.textContent = '';
             step2Error.textContent = '';
         });
     </script>

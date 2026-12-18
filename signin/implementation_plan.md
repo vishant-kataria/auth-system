@@ -17,12 +17,9 @@ This document contains the specific requirements and context for building the **
 1. **OTP Verification Integration**:
    - The sign-in flow requires a multi-factor/account verification step.
    - Users must verify their identity via an **OTP (One-Time Password)** before fully logging in.
-   - The user must be presented with the option to receive this OTP via:
-     - **Email**
-     - **Mobile Number (SMS)**
+   - Send verification codes by email.
 
 ## Instructions for Claude Opus
 - **UI First**: Begin by scaffolding the HTML/CSS/JS (or relevant framework components) for the Sign-in page based on the layout requirements above.
 - **Backend/Logic**: Implement the logic to trigger the OTP flow upon a successful initial credential check.
-- **Service Integration**: Prompt the user to clarify which third-party services they want to use for sending the OTPs (e.g., Twilio for SMS, Resend/Nodemailer for Email) so you can implement the correct APIs.
 - **Database Integration**: Once the UI and OTP logic are ready, ask the user to provide the Neon Database connection string and the schema for verifying users so you can wire up the actual authentication queries.

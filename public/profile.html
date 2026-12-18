@@ -5,47 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile | Auth Project</title>
     <link rel="icon" href="fevicone_new_best.png" type="image/png">
-    <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            min-height: 100vh;
-            background: #f5f5f5;
-            color: #333;
-            padding: 2rem;
-        }
-        .back-link {
-            text-decoration: none; color: #555; font-size: 0.9rem;
-        }
-        .back-link:hover { color: #000; }
-
-        .profile-card {
-            background: #fff;
-            padding: 2.5rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-            max-width: 450px;
-            margin: 3rem auto;
-        }
-        .profile-card h2 { margin-bottom: 1.5rem; }
-
-        .profile-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 0.8rem 0;
-            border-bottom: 1px solid #f0f0f0;
-            font-size: 0.95rem;
-        }
-        .profile-row:last-child { border-bottom: none; }
-        .profile-label { color: #888; }
-        .profile-value { font-weight: 500; }
-    </style>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/scenes.js"></script>
 </head>
 <body>
-    <a href="landing.html" class="back-link">&larr; Back to Home</a>
-
-    <div class="profile-card">
-        <h2>Profile</h2>
+    <div class="container form-container">
+        <h1>My profile</h1>
         <div class="profile-row">
             <span class="profile-label">Username</span>
             <span class="profile-value" id="p-username">—</span>
@@ -54,6 +19,7 @@
             <span class="profile-label">Email</span>
             <span class="profile-value" id="p-email">—</span>
         </div>
+        <a class="btn btn-primary" href="landing.html">Back to home</a>
     </div>
 
     <script>

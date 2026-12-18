@@ -5,188 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Home | Auth Project</title>
     <link rel="icon" href="fevicone_new_best.png" type="image/png">
-    <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            min-height: 100vh;
-            background: #f5f5f5;
-            color: #333;
-            overflow-x: hidden;
-        }
-
-        /* Navbar */
-        .navbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 1rem 2rem;
-            background: #fff;
-            position: relative;
-            z-index: 5;
-        }
-        .navbar-brand { font-weight: 700; font-size: 1.1rem; }
-
-        /* ===== Rainbow Line Under Navbar ===== */
-        .rainbow-line {
-            height: 3px;
-            position: relative;
-            overflow: hidden;
-            background: #eee;
-        }
-
-        .rainbow-line::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 200%;
-            height: 100%;
-            background: linear-gradient(
-                90deg,
-                transparent 0%,
-                rgba(255, 100, 100, 0.05) 5%,
-                rgba(255, 150, 50, 0.1) 15%,
-                rgba(255, 220, 50, 0.2) 25%,
-                rgba(100, 220, 100, 0.3) 40%,
-                rgba(80, 180, 255, 0.45) 55%,
-                rgba(130, 100, 255, 0.6) 70%,
-                rgba(200, 80, 255, 0.75) 80%,
-                rgba(255, 100, 180, 0.85) 90%,
-                rgba(255, 120, 120, 0.9) 100%
-            );
-            animation: rainbowSlide 4s linear infinite;
-        }
-
-        @keyframes rainbowSlide {
-            0% { transform: translateX(-50%); }
-            100% { transform: translateX(0%); }
-        }
-
-        /* ===== Ambient Glow (subtle on body) ===== */
-        .ambient-glow {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 0;
-            overflow: hidden;
-        }
-
-        .ambient-glow::before {
-            content: '';
-            position: absolute;
-            top: -30%;
-            right: -10%;
-            width: 500px;
-            height: 500px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(180, 130, 255, 0.06) 0%, transparent 70%);
-            animation: floatGlow 8s ease-in-out infinite;
-        }
-
-        .ambient-glow::after {
-            content: '';
-            position: absolute;
-            bottom: -20%;
-            left: -5%;
-            width: 400px;
-            height: 400px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(100, 200, 255, 0.04) 0%, transparent 70%);
-            animation: floatGlow 10s ease-in-out infinite reverse;
-        }
-
-        @keyframes floatGlow {
-            0%, 100% { transform: translate(0, 0) scale(1); }
-            50% { transform: translate(30px, 20px) scale(1.1); }
-        }
-
-        /* Profile Icon */
-        .profile-wrapper { position: relative; }
-        .profile-icon {
-            width: 38px; height: 38px;
-            border-radius: 50%;
-            background: #333;
-            color: #fff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 600;
-            font-size: 1rem;
-            cursor: pointer;
-            user-select: none;
-            transition: opacity 0.2s;
-        }
-        .profile-icon:hover { opacity: 0.8; }
-
-        /* Dropdown */
-        .profile-dropdown {
-            display: none;
-            position: absolute;
-            top: 48px;
-            right: 0;
-            background: #fff;
-            border: 1px solid #eee;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            min-width: 160px;
-            z-index: 10;
-            overflow: hidden;
-            animation: dropIn 0.15s ease-out;
-        }
-        .profile-dropdown.open { display: block; }
-        .profile-dropdown a {
-            display: block;
-            padding: 0.7rem 1rem;
-            text-decoration: none;
-            color: #333;
-            font-size: 0.9rem;
-            transition: background 0.15s;
-        }
-        .profile-dropdown a:hover { background: #f5f5f5; }
-        .profile-dropdown .divider { border-top: 1px solid #eee; }
-
-        @keyframes dropIn {
-            from { opacity: 0; transform: translateY(-4px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* Main Content */
-        .main {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: calc(100vh - 73px);
-            position: relative;
-            z-index: 1;
-        }
-        .main h1 { font-size: 1.5rem; color: #888; font-weight: 400; }
-    </style>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/scenes.js"></script>
 </head>
 <body>
-    <!-- Subtle ambient background glow -->
-    <div class="ambient-glow"></div>
 
-    <nav class="navbar">
-        <span class="navbar-brand">MyApp</span>
-        <div class="profile-wrapper">
-            <div class="profile-icon" id="profileIcon">U</div>
-            <div class="profile-dropdown" id="profileDropdown">
-                <a href="profile.html">Profile</a>
-                <div class="divider"></div>
-                <a href="#" id="logoutBtn">Logout</a>
-            </div>
+    <main class="container form-container">
+        <h1>Welcome home</h1>
+        <p>You're signed in as <strong id="account-name"></strong>.</p>
+        <div class="btn-group">
+            <a class="btn btn-primary" href="profile.html">My profile</a>
+            <button class="btn btn-secondary" id="logoutBtn">Sign out</button>
         </div>
-    </nav>
-
-    <!-- Animated rainbow line -->
-    <div class="rainbow-line"></div>
-
-    <main class="main">
-        <h1>This is the Landing Page</h1>
     </main>
 
     <script>
@@ -194,21 +24,8 @@
         if (!user) {
             window.location.href = 'signin/signin.html';
         } else {
-            const icon = document.getElementById('profileIcon');
-            icon.textContent = (user.username || user.email || 'U').charAt(0).toUpperCase();
+            document.getElementById('account-name').textContent = user.username || user.email;
         }
-
-        const profileIcon = document.getElementById('profileIcon');
-        const dropdown = document.getElementById('profileDropdown');
-
-        profileIcon.addEventListener('click', (e) => {
-            e.stopPropagation();
-            dropdown.classList.toggle('open');
-        });
-
-        document.addEventListener('click', () => {
-            dropdown.classList.remove('open');
-        });
 
         document.getElementById('logoutBtn').addEventListener('click', (e) => {
             e.preventDefault();
