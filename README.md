@@ -1,4 +1,4 @@
-![Auth System](docs/showcase/banner.png)
+![Auth System](docs/showcase/banner.jpg)
 
 # Sign-in and registration
 
