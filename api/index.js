@@ -81,17 +81,22 @@ async function sendEmailOtp(toEmail, otp, subject, headingText) {
     from: process.env.RESEND_FROM || 'Vishant <auth@vishant.me>',
     subject,
     text: `Your verification code is: ${otp}\nThis code will expire in 10 minutes.`,
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 400px; margin: 0 auto; padding: 20px;">
-        <h2 style="color: #333;">${headingText}</h2>
-        <p>Your verification code is:</p>
-        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center; margin: 20px 0;">
-          <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #333;">${otp}</span>
-        </div>
-        <p style="color: #666; font-size: 14px;">This code will expire in 10 minutes.</p>
-        <p style="color: #999; font-size: 12px;">If you didn't request this, please ignore this message.</p>
-      </div>
-    `,
+    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fefae9">
+      <tr><td align="center" style="padding:26px 22px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;text-align:left;color:#30553e;font:16px/1.55 Arial,sans-serif">
+          <tr><td style="padding-bottom:20px">
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+              <td width="43"><img src="https://vishant.me/desktop/crane-09c.png" width="32" height="32" alt="" style="display:block;border:0"></td>
+              <td style="font:italic 22px Georgia,serif;color:#30553e">Vishant Kataria</td>
+            </tr></table>
+          </td></tr>
+          <tr><td style="border-top:1px solid #cdd4bd;padding:28px 0 20px"><h1 style="font:italic 34px/1.2 Georgia,serif;margin:0 0 14px">${headingText}</h1><p style="margin:0 0 22px">Enter this code to continue. It expires in <strong>10 minutes</strong>.</p><div dir="ltr" style="background:#e9eedc;border:1px solid #cdd4bd;border-radius:12px;padding:19px 0;text-align:center;font:bold 32px/1.3 monospace;letter-spacing:5px;color:#213f30">${otp}</div></td></tr>
+          <tr><td style="border-top:1px solid #cdd4bd;padding-top:18px;font:14px/1.5 Arial,sans-serif;color:#47604e">Never share this code. If you didn’t request it, you can ignore this email.
+            <p style="margin:15px 0 0"><a href="https://vishant.me/" style="color:#30553e">vishant.me</a></p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>`,
   };
   if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY is missing');
   const response = await fetch('https://api.resend.com/emails', {
