@@ -619,3 +619,6 @@ body:has(.form-container) { padding-block: 6rem 2rem; }
     html::after { background-image: none; }
     .scene-loading::after { content: "Loading…"; text-align: center; line-height: 100px; color: #67382a; }
 }
+
+.form-container .contact-help { margin: 1rem 0 0; font-size: .875rem; text-align: center; }
+.contact-help a { color: inherit; text-underline-offset: .2em; }
