@@ -46,3 +46,7 @@ Set environment variables in the server process before testing connected feature
 The first API request upgrades the users table and creates the authentication grants table. Existing plaintext codes are cleared. Verification must finish in the browser that requested the code within ten minutes. The browser receives a random HttpOnly session cookie after authentication. Sessions expire after twelve hours. Password resets invalidate all previous sessions. Google sign-in requires a matching Google subject for existing accounts.
 
 Read [the API handler](api/index.js), [database adapter](api/db.js) and [authentication limits](lib/auth-limits.js) together when tracing a request. Keep credentials out of browser scripts. The database reset utility is destructive and is not part of normal startup.
+
+---
+
+[☕ Buy me a coffee](https://payments.vishant.me/) — Powered by my own self-hosted UPI payment verification system.
