@@ -78,7 +78,7 @@ async function sendEmailOtp(toEmail, otp, subject, headingText) {
   }
   const message = {
     to: [toEmail],
-    from: process.env.RESEND_FROM || 'Vishant <auth@vishant.me>',
+    from: process.env.RESEND_FROM || 'Vishant Authentication <auth@vishant.me>',
     subject,
     text: `Your verification code is: ${otp}\nThis code will expire in 10 minutes.`,
     html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fefae9">
